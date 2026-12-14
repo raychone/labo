@@ -357,7 +357,14 @@ export function toPaymentView(payment: BillingDocumentRecord["payments"][number]
 export function toBillableWorkView(workOrder: BillableWorkRecord, includeMoney: boolean): BillableWork {
   const activeCycle = workOrder.activeCycle;
   const snapshot = activeCycle?.executionSnapshot ?? null;
-  const activeInvoiceLine = activeCycle?.billingLines.find((line) => line.billingDocument.type === "INVOICE" && line.billingDocument.status !== "CANCELLED") ?? null;
+  const billingLines = activeCycle?.billingLines ?? [];
+  const stornoOriginalDocumentIds = new Set(billingLines.map((line) => line.billingDocument.stornoOfDocumentId).filter((id): id is string => id !== null && id !== undefined));
+  const activeInvoiceLine = billingLines.find((line) => (
+    line.billingDocument.type === "INVOICE"
+    && line.billingDocument.status !== "CANCELLED"
+    && (line.billingDocument.stornoOfDocumentId === null || line.billingDocument.stornoOfDocumentId === undefined)
+    && !stornoOriginalDocumentIds.has(line.billingDocumentId)
+  )) ?? null;
   const isBillable = Boolean(activeCycle?.executionLegalEntityId && snapshot?.status === "LOCKED" && snapshot.pricingTotalMinor !== null && activeInvoiceLine === null);
 
   return {

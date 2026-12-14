@@ -415,7 +415,14 @@ function toDocumentTypeLabel(type: BillingDocumentSummary["type"] | "INVOICE" | 
   return type === "INVOICE" ? "Factură" : "Proformă";
 }
 
-function toDocumentStatusLabel(status: BillingDocumentSummary["status"]): string {
+function toDocumentStatusLabel(document: BillingDocumentSummary): string {
+  if (document.stornoDocumentId) {
+    return "Stornată";
+  }
+  if (document.stornoOfDocumentId) {
+    return "Storno emis";
+  }
+
   const labels = {
     CANCELLED: "Anulat",
     DRAFT: "Draft",
@@ -424,7 +431,7 @@ function toDocumentStatusLabel(status: BillingDocumentSummary["status"]): string
     PARTIALLY_PAID: "Parțial încasat",
   } as const satisfies Record<BillingDocumentSummary["status"], string>;
 
-  return labels[status];
+  return labels[document.status];
 }
 
 function toPaymentMethodLabel(method: PaymentMethod | string): string {
@@ -506,7 +513,7 @@ function toDocumentCsvRow(document: BillingDocumentSummary, currency: string): R
   return {
     "Număr": document.formattedNumber,
     "Tip": document.type === "INVOICE" ? "Factură" : "Proformă",
-    "Status": toDocumentStatusLabel(document.status),
+    "Status": toDocumentStatusLabel(document),
     "Clinică": document.clinicName,
     "Data emiterii": formatCsvDate(document.issueDate),
     "Scadență": formatCsvDate(document.dueDate),
@@ -1497,7 +1504,7 @@ function AvailablePaymentNotesTable({
     { id: "clinic", header: "Clinică", renderCell: (document) => document.clinicName },
     { id: "issue", header: "Emis", renderCell: (document) => formatDate(document.issueDate) },
     { id: "works", header: "Lucrări", renderCell: (document) => document.workCodes.join(", ") || "-" },
-    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document.status) },
+    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document) },
     { id: "total", header: "Total", align: "right", renderCell: (document) => formatMoneyMinor(document.totalMinor, document.currency, "ro-RO") },
     { id: "balance", header: "Sold", align: "right", renderCell: (document) => formatMoneyMinor(document.balanceMinor, document.currency, "ro-RO") },
   ], []);
@@ -1740,7 +1747,7 @@ function StornoTab({
   const columns = useMemo<readonly DataTableColumn<BillingDocumentSummary>[]>(() => [
     { id: "select", header: "", align: "center", renderCell: (document) => <BillingRowSelectionCheckbox ariaLabel={`Selectează ${document.formattedNumber ?? document.id}`} checked={selectedDocumentIds.includes(document.id)} onChange={() => onSelectionChange(toggleSelectedId(selectedDocumentIds, document.id))} /> },
     { id: "number", header: "Factură", renderCell: (document) => document.formattedNumber ?? "-" },
-    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document.status) },
+    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document) },
     { id: "clinic", header: "Clinică", renderCell: (document) => document.clinicName },
     { id: "issueDate", header: "Data", renderCell: (document) => formatDate(document.issueDate) },
     { id: "total", header: "Total", align: "right", renderCell: (document) => formatMoneyMinor(document.totalMinor, document.currency, locale) },
@@ -1815,7 +1822,7 @@ function DocumentsTab({
     { id: "select", header: "", align: "center", renderCell: (document) => <BillingRowSelectionCheckbox ariaLabel={`Selectează ${document.formattedNumber ?? "Draft"}`} checked={selectedDocumentIds.includes(document.id)} onChange={() => onToggleDocument(document)} /> },
     { id: "number", header: "Număr", renderCell: (document) => document.formattedNumber ?? "Draft" },
     { id: "type", header: "Tip", renderCell: (document) => toDocumentTypeLabel(document.type) },
-    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document.status) },
+    { id: "status", header: "Status", renderCell: (document) => toDocumentStatusLabel(document) },
     { id: "company", header: "Firmă", renderCell: (document) => document.legalEntityCode ?? "-" },
     { id: "clinic", header: "Clinică", renderCell: (document) => document.clinicName },
     { id: "works", header: "Lucrări", renderCell: (document) => document.workCodes.join(", ") || "-" },

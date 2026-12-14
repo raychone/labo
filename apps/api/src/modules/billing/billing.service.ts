@@ -289,7 +289,18 @@ export class BillingService {
     const activeCycleWhere = {
       executionLegalEntityId: legalEntity.id,
       ...(query.cycleNumber ? { cycleNumber: query.cycleNumber } : {}),
-      ...(query.uninvoicedOnly ? { billingLines: { none: { billingDocument: { status: { not: "CANCELLED" }, type: "INVOICE" } } } } : {}),
+      ...(query.uninvoicedOnly ? {
+        billingLines: {
+          none: {
+            billingDocument: {
+              status: { not: "CANCELLED" },
+              stornoDocument: { is: null },
+              stornoOfDocumentId: null,
+              type: "INVOICE",
+            },
+          },
+        },
+      } : {}),
     } satisfies Prisma.WorkCycleWhereInput;
     const where: Prisma.WorkOrderWhereInput = {
       activeCycle: { is: activeCycleWhere },
@@ -1329,7 +1340,14 @@ export class BillingService {
   }
 
   private hasActiveInvoiceLine(work: BillableWorkRecord): boolean {
-    return this.getBillableCycle(work)?.billingLines.some((line) => line.billingDocument.type === "INVOICE" && line.billingDocument.status !== "CANCELLED" && line.billingDocument.stornoOfDocumentId === null) ?? false;
+    const billingLines = this.getBillableCycle(work)?.billingLines ?? [];
+    const stornoOriginalDocumentIds = new Set(billingLines.map((line) => line.billingDocument.stornoOfDocumentId).filter((id): id is string => id !== null && id !== undefined));
+    return billingLines.some((line) => (
+      line.billingDocument.type === "INVOICE"
+      && line.billingDocument.status !== "CANCELLED"
+      && (line.billingDocument.stornoOfDocumentId === null || line.billingDocument.stornoOfDocumentId === undefined)
+      && !stornoOriginalDocumentIds.has(line.billingDocumentId)
+    ));
   }
 
   private createClinicSnapshot(clinic: BillableWorkRecord["clinic"]): Pick<Prisma.BillingDocumentUncheckedCreateInput, "clinicAddressSnapshot" | "clinicEmailSnapshot" | "clinicLegalNameSnapshot" | "clinicNameSnapshot" | "clinicPhoneSnapshot" | "clinicRegistrationNumberSnapshot" | "clinicTaxIdSnapshot"> {
@@ -1472,6 +1490,7 @@ export class BillingService {
         billingDocument: {
           ...(exceptDocumentId ? { id: { not: exceptDocumentId } } : {}),
           status: { not: "CANCELLED" },
+          stornoDocument: { is: null },
           type: "INVOICE",
           stornoOfDocumentId: null,
         },

@@ -100,6 +100,36 @@ describe("billable work view", () => {
       unavailableReason: "Ciclul activ este deja asociat unei facturi active.",
     });
   });
+
+  it("makes a work billable again after its original invoice has a storno", () => {
+    const work = createBillableWorkRecord({
+      activeCycle: {
+        billingLines: [{
+          billingDocument: {
+            id: "invoice_1",
+            status: "PAID",
+            stornoOfDocumentId: null,
+            type: "INVOICE",
+          } as NonNullable<BillableWorkRecord["activeCycle"]>["billingLines"][number]["billingDocument"],
+          billingDocumentId: "invoice_1",
+        }, {
+          billingDocument: {
+            id: "storno_1",
+            status: "ISSUED",
+            stornoOfDocumentId: "invoice_1",
+            type: "INVOICE",
+          } as NonNullable<BillableWorkRecord["activeCycle"]>["billingLines"][number]["billingDocument"],
+          billingDocumentId: "storno_1",
+        }] as NonNullable<BillableWorkRecord["activeCycle"]>["billingLines"],
+      },
+    });
+
+    expect(toBillableWorkView(work, true)).toMatchObject({
+      invoicedDocumentId: null,
+      isBillable: true,
+      unavailableReason: null,
+    });
+  });
 });
 
 function createBillableWorkRecord(overrides: { readonly activeCycle?: Partial<NonNullable<BillableWorkRecord["activeCycle"]>> } = {}): BillableWorkRecord {

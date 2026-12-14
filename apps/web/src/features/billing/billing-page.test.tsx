@@ -480,6 +480,7 @@ describe("BillingPage", () => {
     expect(within(screen.getByRole("group", { name: "Toolbar încasări" })).getByRole("button", { name: "Export CSV" })).toBeDefined();
     fireEvent.click(screen.getByRole("tab", { name: "Storno" }));
     const stornoToolbar = await screen.findByRole("group", { name: "Toolbar storno" });
+    expect(screen.getByText("Stornată")).toBeDefined();
     expect(within(stornoToolbar).getByRole("button", { name: "Export PDF" })).toBeDefined();
     expect((within(stornoToolbar).getByRole("button", { name: "Creează storno" }) as HTMLButtonElement).disabled).toBe(true);
     const stornoCheckbox = await screen.findByRole("checkbox", { name: "Selectează FACT-2026-000001" });
