@@ -719,7 +719,6 @@ export class BillingService {
               })),
             },
           },
-          },
           include: BILLING_DOCUMENT_INCLUDE,
         });
         const numbered = await this.assignDocumentNumber(tx, created, context.actorUserId);
