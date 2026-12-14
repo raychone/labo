@@ -50,11 +50,6 @@ interface StatementArrearLine {
   readonly totalMinor: number;
 }
 
-const STATEMENT_TEMPLATE_SOURCES: Record<NoteFormat, string> = {
-  a4: "/billing-notes/nota-a4.png",
-  a5: "/billing-notes/nota-a5.png",
-};
-
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("ro-RO", { dateStyle: "medium" }).format(new Date(value));
 }
@@ -368,13 +363,6 @@ function StatementPrintView({
           const isLastPage = pageIndex === pages.length - 1;
           return (
             <section className={`billing-statement__paper billing-statement__paper--${format}`} key={`${pageIndex}-${pageRows.length}`}>
-              <img
-                alt=""
-                aria-hidden="true"
-                className="billing-statement__header-art"
-                src={`${STATEMENT_TEMPLATE_SOURCES[format]}?v=20260813`}
-                title={`Antet notă de plată ${format.toUpperCase()}`}
-              />
               <div className="billing-statement__content">
                 <section className="billing-statement__sheet">
                   <header className="billing-statement__header">

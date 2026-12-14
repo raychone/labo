@@ -15,13 +15,13 @@ describe("audit presentation", () => {
       legalEntityCode: "NC",
     });
     expect(details).toContain("Preț, Note");
-    expect(details).toContain("CDT — Nicolaie Cristina");
+    expect(details).toContain("CDT");
     expect(details).not.toContain("priceMinor");
     expect(details).not.toContain("{");
   });
 
   it("handles context switches, downloads and unknown actions safely", () => {
-    expect(formatAuditDetails("organization_context.switched", { fromCode: "CDT", toCode: "NG" })).toContain("CDT — Nicolaie Cristina");
+    expect(formatAuditDetails("organization_context.switched", { fromCode: "CDT", toCode: "NG" })).toContain("Firmă schimbată din CDT în NG.");
     expect(formatAuditDetails("billing.document_share_attempted", { channel: "DOWNLOAD" })).toBe("Documentul a fost descărcat cu succes.");
     expect(getAuditActionLabel("new.future_action")).toBe("Future action");
     expect(formatAuditRow({ action: "new.future_action", actorDisplayName: null, actorUserId: "secret-id", createdAt: "2026-01-01T00:00:00.000Z", id: "audit-1", metadata: null, resourceId: "demo_invoice_paid_3", resourceType: "billing_document" })).toMatchObject({ actor: "Sistem", entity: "Document financiar", details: "Activitate înregistrată." });

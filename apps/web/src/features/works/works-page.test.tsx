@@ -527,7 +527,7 @@ describe("WorksPage", () => {
       if (url.endsWith("/auth/csrf")) return Promise.resolve(createJsonResponse({ csrfToken: "csrf-token" }));
       if (url.endsWith("/works/work_order_1/company") && init?.method === "PATCH") {
         companyChanges.push(JSON.parse(String(init.body)));
-        return Promise.resolve(createJsonResponse({ ...workDetail, claim: { ...workDetail.claim, executionLegalEntity: { code: "NG", displayName: "Nicolaie Gabriel" } }, version: 2 }));
+        return Promise.resolve(createJsonResponse({ ...workDetail, claim: { ...workDetail.claim, executionLegalEntity: { code: "NG", displayName: "NG" } }, version: 2 }));
       }
       if (url.includes("/works/work_order_1")) return Promise.resolve(createJsonResponse(workDetail));
       if (url.includes("/works/work-type-options")) return Promise.resolve(createJsonResponse(workTypeOptionsResponse));
@@ -543,7 +543,7 @@ describe("WorksPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Setează firma" }));
     const dialog = await screen.findByRole("dialog", { name: "Setează firma" });
     fireEvent.focus(within(dialog).getByLabelText("Firmă"));
-    fireEvent.click(await within(dialog).findByRole("option", { name: "NG · Nicolaie Gabriel" }));
+    fireEvent.click(await within(dialog).findByRole("option", { name: "NG · NG" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Confirmă schimbarea" }));
 
     await waitFor(() => expect(companyChanges).toEqual([{ executionLegalEntityCode: "NG", expectedVersion: 1 }]));
