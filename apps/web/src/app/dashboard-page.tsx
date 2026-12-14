@@ -390,7 +390,7 @@ function TechnicianDashboard({
           {myWorks.map((work) => <WorkPreviewCard key={work.id} actionLabel="Continuă lucrarea" actionTo={`/works?workId=${work.id}`} work={work} />)}
           {canScanWork && myWorks.length === 0 ? <DashboardAction label="Scanează QR" to="/scan" /> : null}
         </DashboardSection>
-        <DashboardSection title="Disponibile pentru preluare" description="Preluarea și firma NC/NG se confirmă la deschiderea lucrării.">
+        <DashboardSection title="Disponibile pentru preluare" description="Preluarea și firma CDT/NG se confirmă la deschiderea lucrării.">
           <SectionState error={isAvailableError} isLoading={isAvailableLoading} text="Se încarcă lucrările disponibile" />
           {!isAvailableLoading && !isAvailableError && availableWorks.length === 0 ? (
             <DashboardEmptyState description="Nu există lucrări disponibile pentru preluare." title="Lista este goală" />

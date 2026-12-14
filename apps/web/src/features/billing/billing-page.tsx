@@ -2176,7 +2176,7 @@ function BillingGuideTab(): ReactNode {
     },
     {
       id: "companies",
-      title: "NC vs NG",
+      title: "CDT vs NG",
       content: "Firma activă din sidebar separă strict documentele și arhivele. Ce este închis pe CDT nu apare pe NG și invers.",
     },
   ] as const;

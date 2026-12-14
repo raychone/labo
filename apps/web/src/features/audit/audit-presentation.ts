@@ -69,8 +69,8 @@ function entityIdentifier(metadata: Metadata): string | null {
 
 function companyLabel(value: unknown): string {
   const code = text(value);
-  if (code === "NC" || code === "CDT") return "CDT — Nicolaie Cristina";
-  if (code === "NG") return "NG — Nicolaie Gabriel";
+  if (code === "NC" || code === "CDT") return "CDT";
+  if (code === "NG") return "NG";
   return code ?? "Firmă necunoscută";
 }
 

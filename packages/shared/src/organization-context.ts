@@ -19,9 +19,9 @@ export interface SelectOrganizationContextInput {
 }
 
 export const LEGAL_ENTITY_DISPLAY_NAMES: Readonly<Record<LegalEntityCode, string>> = {
-  CDT: "Nicolaie Cristina",
-  NG: "Nicolaie Gabriel",
-  NC: "Nicolaie Cristina",
+  CDT: "CDT",
+  NG: "NG",
+  NC: "CDT",
 };
 
 export function isLegalEntityCode(value: string): value is LegalEntityCode {

@@ -655,7 +655,7 @@ async function seedDemoSettings(prisma: PrismaClient): Promise<void> {
       code: "CDT",
     },
     {
-      addressLine1: "Strada Nicolaie Gabriel Demo nr. 18",
+      addressLine1: "Strada NG Demo nr. 18",
       bankName: "Banca Demo NG",
       city: "Bucuresti",
       companyRegistrationNumber: "J40/900002/2026",

@@ -81,8 +81,8 @@ export async function seedCore(prisma: PrismaClient): Promise<void> {
   const passwordHash = await hashPassword(password);
 
   for (const legalEntity of [
-    { code: "CDT", displayName: "Nicolaie Cristina", sortOrder: 1 },
-    { code: "NG", displayName: "Nicolaie Gabriel", sortOrder: 2 },
+    { code: "CDT", displayName: "CDT", sortOrder: 1 },
+    { code: "NG", displayName: "NG", sortOrder: 2 },
   ]) {
     await prisma.legalEntity.upsert({
       create: {
