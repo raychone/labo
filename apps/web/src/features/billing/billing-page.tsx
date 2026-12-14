@@ -607,6 +607,7 @@ export function BillingPage(): ReactNode {
     ...(workCodeFilter ? { workCode: workCodeFilter } : {}),
   };
   const invoiceParams: BillingListQuery = { ...baseDocumentParams, type: "INVOICE" };
+  const draftInvoiceParams: BillingListQuery = { ...baseDocumentParams, paymentFilter: "ALL", status: "DRAFT", type: "INVOICE" };
   const stornoParams: BillingListQuery = { ...baseDocumentParams, paymentFilter: "ALL", type: "INVOICE" };
   const receivablesParams: BillingListQuery = { ...baseDocumentParams, paymentFilter: paymentFilter === "ALL" ? "OUTSTANDING" : paymentFilter, type: "INVOICE" };
   const clinicOptionsQuery = useQuery({ enabled: canUseBilling, queryFn: fetchClinicOptions, queryKey: ["clinics", "options", "billing"], retry: false });
@@ -615,6 +616,7 @@ export function BillingPage(): ReactNode {
   const monthCloseClinicOverviewQuery = useBillingOverview({ ...monthRegistryParams, groupBy: "clinic" }, canReadReports && monthCloseOpen);
   const monthCloseDoctorOverviewQuery = useBillingOverview({ ...monthRegistryParams, groupBy: "doctor" }, canReadReports && monthCloseOpen);
   const billableWorksQuery = useBillableWorks(billableParams, (canCreateInvoice || canReadReports) && (activeTab === "uninvoiced" || activeTab === "statements"));
+  const draftInvoicesQuery = useBillingDocuments(draftInvoiceParams, canCreateInvoice && activeTab === "uninvoiced");
   const invoicesQuery = useBillingDocuments(invoiceParams, canReadInvoices && activeTab === "invoices");
   const statementInvoicesQuery = useBillingDocuments({ ...invoiceParams, pageSize: 100, paymentFilter: "ALL" }, canReadInvoices && activeTab === "statements");
   const stornoQuery = useBillingDocuments(stornoParams, canReadInvoices && activeTab === "storno");
@@ -1037,9 +1039,14 @@ export function BillingPage(): ReactNode {
               <BillableWorksTab
                 canCreateInvoice={canCreateInvoice}
                 currency={currency}
+                draftError={draftInvoicesQuery.error}
+                draftInvoices={draftInvoicesQuery.data?.items ?? []}
+                isDraftLoading={draftInvoicesQuery.isLoading}
                 isCreating={createInvoiceMutation.isPending || createAndIssueInvoiceMutation.isPending}
+                isIssuingDraft={issueMutation.isPending}
                 locale={locale}
                 onCreateInvoice={() => void createAndIssueInvoice()}
+                onIssueDraft={(documentId) => void issueInvoice(documentId)}
                 onReviewInvoice={() => setIsDraftReviewOpen(true)}
                 onExport={() => downloadCsv("lucrari-nefacturate.csv", toCsv((billableWorksQuery.data?.items ?? []).map((work) => ({
                   "Clinică": work.clinicName,
@@ -1066,20 +1073,18 @@ export function BillingPage(): ReactNode {
             content: (
               <DocumentsTab
                 canRecordPayment={canRecordPayment}
-                canIssueInvoice={canCreateInvoice}
                 currency={currency}
-                documents={invoicesQuery.data?.items ?? []}
+                documents={(invoicesQuery.data?.items ?? []).filter((document) => document.status !== "DRAFT")}
                 error={invoicesQuery.error}
                 isLoading={invoicesQuery.isLoading}
                 isMutating={issueMutation.isPending || recordPaymentMutation.isPending || recordBatchPaymentMutation.isPending}
                 locale={locale}
-                onExport={() => downloadCsv("facturi.csv", toCsv((invoicesQuery.data?.items ?? []).map((document) => toDocumentCsvRow(document, currency))))}
+                onExport={() => downloadCsv("facturi.csv", toCsv((invoicesQuery.data?.items ?? []).filter((document) => document.status !== "DRAFT").map((document) => toDocumentCsvRow(document, currency))))}
                 onDownloadPdf={(documentId) => void downloadBillingDocumentPdf(documentId)}
                 onShareDocuments={(documents, channel) => void shareBillingDocuments(documents, channel).catch((error) => {
                   toast.showToast({ message: getErrorMessage(error), variant: "error" });
                 })}
                 onOpenPreview={(documentId) => window.open(`/billing/documents/${documentId}/print`, "_blank", "noopener,noreferrer")}
-                onIssueInvoice={issueInvoice}
                 onRecordPaymentSelected={recordPaymentForDocuments}
                 paymentForm={paymentForm}
                 setPaymentForm={setPaymentForm}
@@ -1662,9 +1667,14 @@ function StatementWorksTable({ currency, rows }: { readonly currency: string; re
 function BillableWorksTab({
   canCreateInvoice,
   currency,
+  draftError,
+  draftInvoices,
   isCreating,
+  isDraftLoading,
+  isIssuingDraft,
   locale,
   onCreateInvoice,
+  onIssueDraft,
   onReviewInvoice,
   onExport,
   onToggleWork,
@@ -1674,9 +1684,14 @@ function BillableWorksTab({
 }: {
   readonly canCreateInvoice: boolean;
   readonly currency: string;
+  readonly draftError: unknown;
+  readonly draftInvoices: readonly BillingDocumentSummary[];
   readonly isCreating: boolean;
+  readonly isDraftLoading: boolean;
+  readonly isIssuingDraft: boolean;
   readonly locale: string;
   readonly onCreateInvoice: () => void;
+  readonly onIssueDraft: (documentId: string) => void;
   readonly onReviewInvoice: () => void;
   readonly onExport: () => void;
   readonly onToggleWork: (work: BillableWork) => void;
@@ -1711,7 +1726,54 @@ function BillableWorksTab({
         context={<p>{selectedWorkIds.length} lucrări selectate · {formatMoneyMinor(selectedTotal, currency, locale)}</p>}
       />
       <DataTable columns={columns} emptyMessage="Nu există lucrări nefacturate în perioada selectată." error={query.error ? getErrorMessage(query.error) : undefined} getRowKey={(work) => work.id} isLoading={query.isLoading} rows={query.data?.items ?? []} />
+      <DraftInvoicesTable
+        currency={currency}
+        error={draftError}
+        isIssuing={isIssuingDraft}
+        isLoading={isDraftLoading}
+        locale={locale}
+        onIssue={onIssueDraft}
+        rows={draftInvoices}
+      />
     </section>
+  );
+}
+
+function DraftInvoicesTable({
+  currency,
+  error,
+  isIssuing,
+  isLoading,
+  locale,
+  onIssue,
+  rows,
+}: {
+  readonly currency: string;
+  readonly error: unknown;
+  readonly isIssuing: boolean;
+  readonly isLoading: boolean;
+  readonly locale: string;
+  readonly onIssue: (documentId: string) => void;
+  readonly rows: readonly BillingDocumentSummary[];
+}): ReactNode {
+  const columns = useMemo<readonly DataTableColumn<BillingDocumentSummary>[]>(() => [
+    { id: "number", header: "Document", renderCell: () => "Draft factură" },
+    { id: "clinic", header: "Clinică", renderCell: (document) => document.clinicName },
+    { id: "works", header: "Lucrări", renderCell: (document) => document.workCodes.join(", ") || "-" },
+    { id: "total", header: "Total", align: "right", renderCell: (document) => formatMoneyMinor(document.totalMinor, currency, locale) },
+    { id: "issue", header: "Acțiune", renderCell: (document) => <Button disabled={isIssuing} isLoading={isIssuing} onClick={() => onIssue(document.id)} size="small">Emite factura</Button> },
+  ], [currency, isIssuing, locale, onIssue]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Drafturi pregătite de emitere</CardTitle>
+        <CardDescription>Drafturile rămân aici până le emiți. După emitere, factura va apărea în tabul „Facturi”.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <DataTable columns={columns} emptyMessage="Nu există drafturi de factură." error={error ? getErrorMessage(error) : undefined} getRowKey={(document) => document.id} isLoading={isLoading} rows={rows} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1774,7 +1836,6 @@ function StornoTab({
 }
 
 function DocumentsTab({
-  canIssueInvoice,
   canRecordPayment,
   currency,
   documents,
@@ -1786,7 +1847,6 @@ function DocumentsTab({
   onDownloadPdf,
   onShareDocuments,
   onOpenPreview,
-  onIssueInvoice,
   onRecordPaymentSelected,
   onToggleDocument,
   paymentForm,
@@ -1794,7 +1854,6 @@ function DocumentsTab({
   selectedDocumentIds,
   selectionLabel,
 }: {
-  readonly canIssueInvoice: boolean;
   readonly canRecordPayment: boolean;
   readonly currency: string;
   readonly documents: readonly BillingDocumentSummary[];
@@ -1806,7 +1865,6 @@ function DocumentsTab({
   readonly onDownloadPdf: (documentId: string) => void;
   readonly onShareDocuments: (documents: readonly BillingDocumentSummary[], channel: "EMAIL" | "WHATSAPP" | "SHARE") => void;
   readonly onOpenPreview: (documentId: string) => void;
-  readonly onIssueInvoice: (documentId: string) => Promise<void>;
   readonly onRecordPaymentSelected: (documentIds: readonly string[]) => Promise<void>;
   readonly onToggleDocument: (document: BillingDocumentSummary) => void;
   readonly paymentForm: ManualPaymentFormState;
@@ -1832,7 +1890,6 @@ function DocumentsTab({
     { id: "balance", header: "Sold restant", align: "right", renderCell: (document) => formatMoneyMinor(document.balanceMinor, document.currency, locale) },
   ], [locale, onToggleDocument, selectedDocumentIds]);
   const canUsePaymentForm = selectedDocuments.length > 0 && selectedDocuments.every((document) => document.type === "INVOICE" && (document.status === "ISSUED" || document.status === "PARTIALLY_PAID") && document.balanceMinor > 0);
-  const draftToIssue = selectedDocuments.length === 1 && selectedDocument?.status === "DRAFT" ? selectedDocument : null;
   const selectedTotalMinor = selectedDocuments.reduce((total, document) => total + document.totalMinor, 0);
   const selectedBalanceMinor = selectedDocuments.reduce((total, document) => total + document.balanceMinor, 0);
 
@@ -1865,7 +1922,6 @@ function DocumentsTab({
         actions={(
           <>
             <Button onClick={onExport} variant="outline">Export CSV</Button>
-            {canIssueInvoice ? <Button disabled={!draftToIssue || isMutating} onClick={() => draftToIssue ? void onIssueInvoice(draftToIssue.id) : undefined}>Emite factura</Button> : null}
             {canRecordPayment ? <Button disabled={!canUsePaymentForm || isMutating} onClick={() => setIsPaymentOpen(true)}>Încasează</Button> : null}
             <Button disabled={selectedCount === 0} onClick={() => onDownloadPdf(selectedDocument ? selectedDocument.id : "")} variant="outline">Export PDF</Button>
             <Button disabled={selectedCount === 0} onClick={() => onShareDocuments(selectedDocuments, "EMAIL")} variant="outline">Trimite email</Button>
@@ -1873,7 +1929,7 @@ function DocumentsTab({
           </>
         )}
         ariaLabel="Toolbar facturi"
-        context={<p>{draftToIssue ? "Draft — emite factura înainte de a înregistra încasarea." : `${selectedCount} ${selectionLabel} selectate · ${formatMoneyMinor(selectedTotalMinor, currency, locale)}`}</p>}
+        context={<p>{selectedCount} {selectionLabel} selectate · {formatMoneyMinor(selectedTotalMinor, currency, locale)}</p>}
       />
       <DataTable
         columns={columns}

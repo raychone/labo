@@ -276,6 +276,35 @@ describe("BillingPage", () => {
           total: 1,
         }));
       }
+      if (url.includes("/billing-documents") && url.includes("type=INVOICE") && url.includes("status=DRAFT")) {
+        return Promise.resolve(createJsonResponse({
+          items: [{
+            balanceMinor: 15000,
+            clinicId: "clinic_1",
+            clinicName: "Clinica Test",
+            currency: "RON",
+            dueDate: "2026-09-30T00:00:00.000Z",
+            formattedNumber: null,
+            id: "invoice_draft_1",
+            issueDate: "2026-09-10T12:00:00.000Z",
+            legalEntityCode: "NC",
+            legalEntityName: "Nicolaie Cristina",
+            paidMinor: 0,
+            paymentStatus: "UNPAID",
+            status: "DRAFT",
+            stornoDocumentId: null,
+            stornoOfDocumentId: null,
+            totalMinor: 15000,
+            type: "INVOICE",
+            workCodes: ["WO-2026-000003"],
+            workCount: 1,
+          }],
+          page: 1,
+          pageCount: 1,
+          pageSize: 20,
+          total: 1,
+        }));
+      }
       if (url.includes("/billing-documents") && url.includes("type=INVOICE")) {
         return Promise.resolve(createJsonResponse({
           items: [{
@@ -387,6 +416,8 @@ describe("BillingPage", () => {
     expect(screen.queryByRole("tab", { name: "Închidere lună" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "De facturat" }));
     const billableCheckbox = await screen.findByRole("checkbox", { name: "Selectează WO-2026-000001" });
+    expect(await screen.findByRole("heading", { name: "Drafturi pregătite de emitere" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Emite factura" })).toBeDefined();
     expect(billableCheckbox.classList.contains("billing-page__row-selection-checkbox")).toBe(true);
     const billableToolbar = screen.getByRole("group", { name: "Toolbar de facturat" });
     expect(within(billableToolbar).getByRole("button", { name: "Export CSV" })).toBeDefined();
@@ -414,6 +445,8 @@ describe("BillingPage", () => {
     expect((await screen.findAllByRole("button", { name: "Deschide" })).length).toBeGreaterThan(0);
     const invoicesToolbar = screen.getByRole("group", { name: "Toolbar facturi" });
     expect(within(invoicesToolbar).getByRole("button", { name: "Export CSV" })).toBeDefined();
+    expect(within(invoicesToolbar).queryByRole("button", { name: "Emite factură" })).toBeNull();
+    expect(within(invoicesToolbar).queryByRole("button", { name: "Emite factura" })).toBeNull();
     expect((within(invoicesToolbar).getByRole("button", { name: "Încasează" }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(invoicesToolbar).getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(true);
     const invoiceCheckbox = await screen.findByRole("checkbox", { name: "Selectează FACT-2026-000001" });
@@ -438,12 +471,9 @@ describe("BillingPage", () => {
       return body.documentIds?.join(",") === "invoice_1,invoice_2";
     })).toBe(true));
 
-    const draftCheckbox = screen.getByRole("checkbox", { name: "Selectează Draft" });
-    fireEvent.click(draftCheckbox);
-    expect(screen.getByText("Draft — emite factura înainte de a înregistra încasarea.")).toBeDefined();
-    expect((within(invoicesToolbar).getByRole("button", { name: "Încasează" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(invoicesToolbar).getByRole("button", { name: "Emite factura" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(within(invoicesToolbar).getByRole("button", { name: "Emite factura" }));
+    fireEvent.click(screen.getByRole("tab", { name: "De facturat" }));
+    expect(await screen.findByRole("heading", { name: "Drafturi pregătite de emitere" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Emite factura" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith("/billing-documents/invoice_draft_1/issue") && init?.method === "POST")).toBe(true));
 
     fireEvent.click(screen.getByRole("tab", { name: "Restanțe" }));
