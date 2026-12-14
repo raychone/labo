@@ -315,7 +315,7 @@ describe("BillingPage", () => {
             paidMinor: 0,
             paymentStatus: "UNPAID",
             status: "ISSUED",
-            stornoDocumentId: null,
+            stornoDocumentId: "storno_2",
             stornoOfDocumentId: null,
             totalMinor: 20000,
             type: "INVOICE",
@@ -484,6 +484,7 @@ describe("BillingPage", () => {
     expect((within(stornoToolbar).getByRole("button", { name: "Creează storno" }) as HTMLButtonElement).disabled).toBe(true);
     const stornoCheckbox = await screen.findByRole("checkbox", { name: "Selectează FACT-2026-000001" });
     expect(stornoCheckbox.classList.contains("billing-page__row-selection-checkbox")).toBe(true);
+    expect(screen.queryByRole("checkbox", { name: "Selectează FACT-2026-000002" })).toBeNull();
     fireEvent.click(stornoCheckbox);
     expect((within(stornoToolbar).getByRole("button", { name: "Creează storno" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole("tab", { name: "Arhivă" }));

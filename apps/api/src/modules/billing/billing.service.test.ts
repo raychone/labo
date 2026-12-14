@@ -185,6 +185,57 @@ describe("BillingService invoice series", () => {
     expect(service.issueDocument).toHaveBeenCalledWith(legalEntity, context, "doc_draft");
   });
 
+  it("creates a negative storno for a paid invoice", async () => {
+    const original = createPaymentDocument("invoice_paid", {
+      discountMinor: 1000,
+      status: "PAID",
+      subtotalMinor: 9000,
+      taxMinor: 1710,
+      totalMinor: 10710,
+    });
+    const billingDocumentCreate = vi.fn(({ data }: { readonly data: Record<string, unknown> }) => Promise.resolve({
+      ...original,
+      ...data,
+      id: "storno_1",
+      lines: [],
+      payments: [],
+      stornoDocument: null,
+    }));
+    const workOrderUpdateMany = vi.fn(() => Promise.resolve({ count: 0 }));
+    const transaction = vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback({
+      billingDocument: {
+        create: billingDocumentCreate,
+        findUnique: vi.fn(() => Promise.resolve(original)),
+      },
+      workOrder: { updateMany: workOrderUpdateMany },
+    }));
+    const service = new BillingService({ $transaction: transaction } as never, { record: vi.fn() } as never) as unknown as {
+      assignDocumentNumber: ReturnType<typeof vi.fn>;
+      createStorno: BillingService["createStorno"];
+      recordDocumentAudit: ReturnType<typeof vi.fn>;
+    };
+    service.assignDocumentNumber = vi.fn((_tx, document) => Promise.resolve(document));
+    service.recordDocumentAudit = vi.fn(() => Promise.resolve());
+
+    await expect(service.createStorno(
+      { code: "CDT", displayName: "CDT", id: "legal_cdt" },
+      { actorUserId: "manager_1", requestMetadata: {} },
+      original.id,
+    )).resolves.toMatchObject({ id: "storno_1", totalMinor: -10710 });
+
+    expect(billingDocumentCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        discountMinor: -1000,
+        status: "DRAFT",
+        stornoOfDocumentId: "invoice_paid",
+        subtotalMinor: -9000,
+        taxMinor: -1710,
+        totalMinor: -10710,
+      }),
+    }));
+    expect(workOrderUpdateMany).toHaveBeenCalledWith({ data: { invoicedDocumentId: null }, where: { invoicedDocumentId: "invoice_paid" } });
+  });
+
   it("creates CDT invoice numbers with CD annual backend series", async () => {
     const service = createService();
     const { billingDocumentUpdate, billingSeriesUpsert, tx } = createTx("CD");

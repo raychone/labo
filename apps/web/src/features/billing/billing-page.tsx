@@ -1731,6 +1731,7 @@ function StornoTab({
 }): ReactNode {
   const eligibleDocuments = documents.filter((document) => (
     document.stornoOfDocumentId === null
+    && document.stornoDocumentId === null
     && document.status !== "DRAFT"
     && document.status !== "CANCELLED"
   ));

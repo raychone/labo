@@ -656,72 +656,82 @@ export class BillingService {
   }
 
   public async createStorno(legalEntity: LegalEntityContext, context: ActorContext, documentId: string) {
-    const storno = await this.prisma.$transaction(async (tx) => {
-      const original = await tx.billingDocument.findUnique({ include: BILLING_DOCUMENT_INCLUDE, where: { id: documentId, legalEntityId: legalEntity.id } });
-      if (!original) {
-        throw new NotFoundException("Factura nu a fost gasita.");
-      }
-      if (original.type !== "INVOICE" || !["ISSUED", "PARTIALLY_PAID", "PAID"].includes(original.status)) {
-        throw new BadRequestException("Storno este disponibil doar pentru facturi emise active.");
-      }
-      if (original.stornoDocument) {
+    let storno: BillingDocumentRecord;
+    try {
+      storno = await this.prisma.$transaction(async (tx) => {
+        const original = await tx.billingDocument.findUnique({ include: BILLING_DOCUMENT_INCLUDE, where: { id: documentId, legalEntityId: legalEntity.id } });
+        if (!original) {
+          throw new NotFoundException("Factura nu a fost gasita.");
+        }
+        if (original.type !== "INVOICE" || !["ISSUED", "PARTIALLY_PAID", "PAID"].includes(original.status)) {
+          throw new BadRequestException("Storno este disponibil doar pentru facturi emise active.");
+        }
+        if (original.stornoDocument) {
+          throw new ConflictException("Factura are deja storno.");
+        }
+
+        const created = await tx.billingDocument.create({
+          data: {
+            clinicId: original.clinicId,
+            clinicAddressSnapshot: original.clinicAddressSnapshot,
+            clinicEmailSnapshot: original.clinicEmailSnapshot,
+            clinicLegalNameSnapshot: original.clinicLegalNameSnapshot,
+            clinicNameSnapshot: original.clinicNameSnapshot,
+            clinicPhoneSnapshot: original.clinicPhoneSnapshot,
+            clinicRegistrationNumberSnapshot: original.clinicRegistrationNumberSnapshot,
+            clinicTaxIdSnapshot: original.clinicTaxIdSnapshot,
+            companyAssignmentNotes: original.companyAssignmentNotes,
+            companyAssignmentStatus: original.companyAssignmentStatus,
+            currency: original.currency,
+            discountMinor: -original.discountMinor,
+            doctorId: original.doctorId,
+            issueDate: new Date(),
+            legalEntityCodeSnapshot: original.legalEntityCodeSnapshot,
+            legalEntityId: original.legalEntityId,
+            legalEntityNameSnapshot: original.legalEntityNameSnapshot,
+            notes: `Storno pentru ${original.formattedNumber ?? original.id}`,
+            status: "DRAFT",
+            stornoOfDocumentId: original.id,
+            subtotalMinor: -original.subtotalMinor,
+            taxMinor: -original.taxMinor,
+            totalMinor: -original.totalMinor,
+            type: "INVOICE",
+            createdByUserId: context.actorUserId,
+            updatedByUserId: context.actorUserId,
+            lines: {
+              create: original.lines.map((line) => ({
+                cycleNumberSnapshot: line.cycleNumberSnapshot,
+                description: `Storno ${line.description}`,
+                doctorNameSnapshot: line.doctorNameSnapshot,
+                legalEntityCodeSnapshot: line.legalEntityCodeSnapshot,
+                legalEntityId: line.legalEntityId,
+                lineTotalMinor: -line.lineTotalMinor,
+                patientNameSnapshot: line.patientNameSnapshot,
+                quantity: line.quantity,
+                sortOrder: line.sortOrder,
+                toothPositionSnapshot: line.toothPositionSnapshot,
+                unitPriceMinor: -line.unitPriceMinor,
+                workCode: line.workCode,
+                workCreatedAtSnapshot: line.workCreatedAtSnapshot,
+                workCycleId: line.workCycleId,
+                workOrderId: line.workOrderId,
+                workTypeNameSnapshot: line.workTypeNameSnapshot,
+              })),
+            },
+          },
+          },
+          include: BILLING_DOCUMENT_INCLUDE,
+        });
+        const numbered = await this.assignDocumentNumber(tx, created, context.actorUserId);
+        await tx.workOrder.updateMany({ data: { invoicedDocumentId: null }, where: { invoicedDocumentId: original.id } });
+        return numbered;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException("Factura are deja storno.");
       }
-
-      const created = await tx.billingDocument.create({
-        data: {
-          clinicId: original.clinicId,
-          clinicAddressSnapshot: original.clinicAddressSnapshot,
-          clinicEmailSnapshot: original.clinicEmailSnapshot,
-          clinicLegalNameSnapshot: original.clinicLegalNameSnapshot,
-          clinicNameSnapshot: original.clinicNameSnapshot,
-          clinicPhoneSnapshot: original.clinicPhoneSnapshot,
-          clinicRegistrationNumberSnapshot: original.clinicRegistrationNumberSnapshot,
-          clinicTaxIdSnapshot: original.clinicTaxIdSnapshot,
-          companyAssignmentNotes: original.companyAssignmentNotes,
-          companyAssignmentStatus: original.companyAssignmentStatus,
-          currency: original.currency,
-          discountMinor: -original.discountMinor,
-          doctorId: original.doctorId,
-          issueDate: new Date(),
-          legalEntityCodeSnapshot: original.legalEntityCodeSnapshot,
-          legalEntityId: original.legalEntityId,
-          legalEntityNameSnapshot: original.legalEntityNameSnapshot,
-          notes: `Storno pentru ${original.formattedNumber ?? original.id}`,
-          status: "DRAFT",
-          stornoOfDocumentId: original.id,
-          subtotalMinor: -original.subtotalMinor,
-          taxMinor: -original.taxMinor,
-          totalMinor: -original.totalMinor,
-          type: "INVOICE",
-          createdByUserId: context.actorUserId,
-          updatedByUserId: context.actorUserId,
-          lines: {
-            create: original.lines.map((line) => ({
-              description: `Storno ${line.description}`,
-              doctorNameSnapshot: line.doctorNameSnapshot,
-              legalEntityCodeSnapshot: line.legalEntityCodeSnapshot,
-              legalEntityId: line.legalEntityId,
-              lineTotalMinor: -line.lineTotalMinor,
-              patientNameSnapshot: line.patientNameSnapshot,
-              quantity: line.quantity,
-              sortOrder: line.sortOrder,
-              toothPositionSnapshot: line.toothPositionSnapshot,
-              unitPriceMinor: -line.unitPriceMinor,
-              workCode: line.workCode,
-              workCreatedAtSnapshot: line.workCreatedAtSnapshot,
-              workCycleId: line.workCycleId,
-              workOrderId: line.workOrderId,
-              workTypeNameSnapshot: line.workTypeNameSnapshot,
-            })),
-          },
-        },
-        include: BILLING_DOCUMENT_INCLUDE,
-      });
-      const numbered = await this.assignDocumentNumber(tx, created, context.actorUserId);
-      await tx.workOrder.updateMany({ data: { invoicedDocumentId: null }, where: { invoicedDocumentId: original.id } });
-      return numbered;
-    });
+      throw error;
+    }
 
     await this.recordDocumentAudit(context, BILLING_AUDIT_ACTIONS.stornoCreated, storno);
     return toBillingDocumentDetail(storno);
